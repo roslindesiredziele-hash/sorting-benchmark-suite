@@ -11,6 +11,7 @@
 #include <random>
 #include <string>
 #include <vector>
+#include <utility>
 
 using Clock = std::chrono::steady_clock;
 using SortFunction = void (*)(Vec&);
@@ -121,10 +122,11 @@ int main()
             {
                 if (algorithm.quadratic && n > 10'000) continue;
 
+                const int repetitions = algorithm.quadratic ? 3 : runs;
                 std::vector<double> timings;
-                timings.reserve(runs);
+                timings.reserve(repetitions);
 
-                for (int run = 0; run < runs; ++run)
+                for (int run = 0; run < repetitions; ++run)
                 {
                     Vec values = makeVec(input);
                     const auto start = Clock::now();
