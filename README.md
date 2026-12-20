@@ -1,6 +1,6 @@
-# Algorithms Sorting Benchmark
+# Sorting Benchmark Suite
 
-[![C++ CI](https://github.com/roslindesiredziele-hash/Algorithms-Sorting-Benchmark/actions/workflows/ci.yml/badge.svg)](https://github.com/roslindesiredziele-hash/Algorithms-Sorting-Benchmark/actions/workflows/ci.yml)
+[![C++ CI](https://github.com/roslindesiredziele-hash/sorting-benchmark-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/roslindesiredziele-hash/sorting-benchmark-suite/actions/workflows/ci.yml)
 
 A C++ project for benchmarking and comparing classical sorting algorithms using a custom dynamic array implementation (`Vec`).
 
@@ -472,7 +472,7 @@ Overall, the benchmark demonstrates how asymptotic complexity predicts long-term
 ## Project Structure
 
 ```text
-Algorithms-Sorting-Benchmark
+sorting-benchmark-suite
 │
 ├── .github/
 │   └── workflows/
@@ -516,8 +516,8 @@ Algorithms-Sorting-Benchmark
 ### Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/Algorithms-Sorting-Benchmark.git
-cd Algorithms-Sorting-Benchmark
+git clone https://github.com/roslindesiredziele-hash/sorting-benchmark-suite.git
+cd sorting-benchmark-suite
 ```
 
 ### Configure
@@ -572,7 +572,7 @@ pip install pandas matplotlib
 Generate all graphs:
 
 ```bash
-python data/plot_results.py
+python report/graph.py
 ```
 
 Generated files:
