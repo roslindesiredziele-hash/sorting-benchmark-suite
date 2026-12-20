@@ -19,16 +19,18 @@ The benchmark tests five input distributions: random, sorted, reversed, nearly s
 ## Benchmark methodology
 
 - Input sizes: 1,000; 5,000; 10,000; 20,000; 50,000; 100,000; 250,000; 500,000; and 1,000,000 elements.
-- A fixed `std::mt19937` seed (20261220) makes generated inputs reproducible.
-- All algorithms receive the same input values for a given size and distribution. Each timed repetition sorts a fresh copy.
+- A fixed `std::mt19937` seed (20261220) makes generated inputs reproducible; the seed is recorded in every CSV row.
+- All algorithms receive identical input values for a given size and distribution. Each timed repetition sorts a fresh copy.
+- One untimed warm-up is performed for each algorithm/configuration before measurement.
+- Algorithm order is deterministically rotated between configurations to reduce a systematic first/last execution-order advantage.
 - Nine timing repetitions are used for non-quadratic algorithms; Bubble Sort and Insertion Sort use three repetitions and are skipped above 10,000 elements.
-- Every output is checked with `isSorted` after the timed section.
+- After each timed sort, the output is compared element-by-element with a separately sorted copy of the original input. This verifies both sorted order and exact element preservation; verification is outside the timed interval.
 - The CSV records the median, first quartile, third quartile, and interquartile range (IQR), not an arithmetic mean.
 
 The benchmark writes long-format data to `data/data.csv`:
 
 ```csv
-InputSize,Distribution,Algorithm,MedianMs,Q1Ms,Q3Ms,IQRMs
+Seed,InputSize,Distribution,Algorithm,MedianMs,Q1Ms,Q3Ms,IQRMs
 ```
 
 Benchmark execution is intentionally separate from CI: the largest test cases can take considerably longer than a normal build-and-test job.
