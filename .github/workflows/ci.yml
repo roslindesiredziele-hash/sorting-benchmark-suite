@@ -2,29 +2,18 @@ name: C++ CI
 
 on:
   push:
-    branches:
-      - main
-      - master
-
+    branches: [master, main, "portfolio/**"]
   pull_request:
-    branches:
-      - main
-      - master
+    branches: [master, main]
 
 jobs:
   build-and-test:
-    runs-on: windows-latest
-
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Configure
-        run: cmake -S . -B build
-
+      - uses: actions/checkout@v4
+      - name: Configure optimized build
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
-        run: cmake --build build --config Release
-
-      - name: Run Tests
-        working-directory: build
-        run: ctest -C Release --output-on-failure
+        run: cmake --build build --parallel
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
