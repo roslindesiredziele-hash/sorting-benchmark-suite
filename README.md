@@ -1,6 +1,6 @@
-# Algorithms Sorting Benchmark
+# Sorting Benchmark Suite
 
-[![C++ CI](https://github.com/roslindesiredziele-hash/Algorithms-Sorting-Benchmark/actions/workflows/ci.yml/badge.svg)](https://github.com/roslindesiredziele-hash/Algorithms-Sorting-Benchmark/actions/workflows/ci.yml)
+[![C++ CI](https://github.com/roslindesiredziele-hash/sorting-benchmark-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/roslindesiredziele-hash/sorting-benchmark-suite/actions/workflows/ci.yml)
 
 A C++ project for benchmarking and comparing classical sorting algorithms using a custom dynamic array implementation (`Vec`).
 
@@ -12,7 +12,7 @@ The project was developed as part of the **Algorithms I** course and focuses on 
 
 This project implements and evaluates six classical sorting algorithms using a custom dynamic array implementation (`Vec`).
 
-The primary goal is to experimentally compare theoretical complexity analysis with real-world performance through systematic benchmarking. Each algorithm is executed on identical randomly generated datasets across multiple input sizes, and execution times are averaged over 100 runs to reduce measurement noise.
+The primary goal is to experimentally compare theoretical complexity analysis with real-world performance through systematic benchmarking. Each algorithm is evaluated on reproducible random, sorted, reversed, nearly sorted and duplicate-heavy datasets. Timings are summarized using the median and interquartile range (IQR), rather than the arithmetic mean.
 
 The project investigates:
 
@@ -60,12 +60,12 @@ The project includes a custom dynamic array implementation named `Vec` featuring
 
 ### Benchmarking
 
-- Random input generation
-- High-resolution timing using `QueryPerformanceCounter()`
-- Sorting correctness verification using `isSorted()`
-- 100 benchmark repetitions per input size
-- CSV export of benchmark results
-- Automated graph generation
+- Five reproducible input distributions
+- High-resolution portable timing using `std::chrono::steady_clock`
+- Sorting correctness verification after every timed run
+- Median, first quartile, third quartile and IQR reporting
+- CSV export and graph generation
+- Quadratic algorithms limited to inputs of at most 10,000 elements
 
 ### Testing & Quality Assurance
 
@@ -123,6 +123,8 @@ More advanced gap sequences such as Hibbard's, Knuth's, or Sedgewick's sequences
 ---
 
 ## Benchmark Methodology
+
+The benchmark uses a fixed random seed so that input datasets can be reproduced. Each algorithm receives a fresh copy of the same input for a given size and distribution. The CSV stores the median and IQR; Bubble Sort and Insertion Sort are skipped above 10,000 elements to avoid impractical quadratic runs.
 
 For each benchmark size:
 
@@ -472,7 +474,7 @@ Overall, the benchmark demonstrates how asymptotic complexity predicts long-term
 ## Project Structure
 
 ```text
-Algorithms-Sorting-Benchmark
+sorting-benchmark-suite
 │
 ├── .github/
 │   └── workflows/
@@ -516,8 +518,8 @@ Algorithms-Sorting-Benchmark
 ### Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/Algorithms-Sorting-Benchmark.git
-cd Algorithms-Sorting-Benchmark
+git clone https://github.com/roslindesiredziele-hash/sorting-benchmark-suite.git
+cd sorting-benchmark-suite
 ```
 
 ### Configure
@@ -572,7 +574,7 @@ pip install pandas matplotlib
 Generate all graphs:
 
 ```bash
-python data/plot_results.py
+python report/graph.py
 ```
 
 Generated files:

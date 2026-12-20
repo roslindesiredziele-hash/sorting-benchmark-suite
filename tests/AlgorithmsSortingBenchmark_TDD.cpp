@@ -4,6 +4,9 @@
 #include "../src/Vec.h"
 #include "../src/sorts.h"
 
+#include <algorithm>
+#include <vector>
+
 TEST_CASE("Empty vector is sorted")
 {
     Vec v(1);
@@ -202,4 +205,40 @@ TEST_CASE("Vec average computes correctly")
     v.push(8);
 
     REQUIRE(v.avg() == Approx(5.0));
+}
+
+TEST_CASE("All sorting algorithms match std::sort on edge-case inputs")
+{
+    const std::vector<std::vector<int>> inputs = {
+        {},
+        {42},
+        {5, 4, 3, 2, 1},
+        {1, 2, 3, 4, 5},
+        {7, 7, 7, 7, 7},
+        {9, -1, 0, 9, -1, 3, 3, 3},
+        std::vector<int>(2000, 11)
+    };
+
+    for (const auto& input : inputs)
+    {
+        auto expected = input;
+        std::sort(expected.begin(), expected.end());
+
+        const auto verify = [&](auto sort)
+        {
+            Vec values(static_cast<int>(input.size()));
+            for (int value : input) values.push(value);
+            sort(values);
+            REQUIRE(values.size() == static_cast<int>(expected.size()));
+            for (int i = 0; i < values.size(); ++i)
+                REQUIRE(values[i] == expected[static_cast<std::size_t>(i)]);
+        };
+
+        verify([](Vec& v) { BubbleSort(v); });
+        verify([](Vec& v) { InsertionSort(v); });
+        verify([](Vec& v) { MergeSort(v, 0, v.size() - 1); });
+        verify([](Vec& v) { QuickSort(v, 0, v.size() - 1); });
+        verify([](Vec& v) { HeapSort(v); });
+        verify([](Vec& v) { ShellSort(v); });
+    }
 }
