@@ -109,34 +109,46 @@ void MergeSort(Vec &V, int left, int right)
 
 void QuickSort(Vec &V, int left, int right)
 {
-    if (left >= right)
+    while (left < right)
     {
-        return;
-    }
+        int pivot = V[left + (right - left) / 2];
+        int lower = left;
+        int current = left;
+        int upper = right;
 
-    int pivotIndex = left + rand() % (right - left + 1);
-
-    SwapInt(V[pivotIndex], V[right]);
-
-    int pivot = V[right];
-
-    int i = left;
-
-    for (int j = left; j < right; j++)
-    {
-        if (V[j] <= pivot)
+        // Three-way partitioning groups duplicate values in one pass.
+        while (current <= upper)
         {
-            SwapInt(V[i], V[j]);
-            i++;
+            if (V[current] < pivot)
+            {
+                SwapInt(V[lower], V[current]);
+                ++lower;
+                ++current;
+            }
+            else if (V[current] > pivot)
+            {
+                SwapInt(V[current], V[upper]);
+                --upper;
+            }
+            else
+            {
+                ++current;
+            }
+        }
+
+        // Recurse into the smaller partition and iterate over the larger
+        // one to keep auxiliary stack usage bounded.
+        if (lower - left < right - upper)
+        {
+            QuickSort(V, left, lower - 1);
+            left = upper + 1;
+        }
+        else
+        {
+            QuickSort(V, upper + 1, right);
+            right = lower - 1;
         }
     }
-
-      SwapInt(V[i], V[right]);
-
-    int pivotpos = i;
-
-    QuickSort(V, left, pivotpos - 1);
-    QuickSort(V, pivotpos + 1, right);
 }
 
 void Heapify(Vec &V, int heapSize, int node)
