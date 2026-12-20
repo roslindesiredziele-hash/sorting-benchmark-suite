@@ -1,9 +1,7 @@
 name: Full benchmark run
 
 on:
-  push:
-    branches:
-      - run/full-benchmark-20261220
+  workflow_dispatch:
 
 permissions:
   contents: write
