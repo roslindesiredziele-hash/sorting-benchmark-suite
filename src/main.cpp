@@ -1,176 +1,159 @@
 #include "Vec.h"
 #include "sorts.h"
 
-#include <iostream>
-#include <cstdlib>
-#include <ctime>
-#include <windows.h>
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
+#include <numeric>
+#include <random>
+#include <string>
+#include <vector>
 
-using namespace std;
+using Clock = std::chrono::steady_clock;
+using SortFunction = void (*)(Vec&);
+
+struct Summary
+{
+    double median;
+    double q1;
+    double q3;
+};
+
+double percentile(const std::vector<double>& sorted, double p)
+{
+    if (sorted.empty()) return 0.0;
+    const double position = p * static_cast<double>(sorted.size() - 1);
+    const auto lower = static_cast<std::size_t>(position);
+    const auto upper = std::min(lower + 1, sorted.size() - 1);
+    const double fraction = position - static_cast<double>(lower);
+    return sorted[lower] + (sorted[upper] - sorted[lower]) * fraction;
+}
+
+Summary summarize(std::vector<double> samples)
+{
+    std::sort(samples.begin(), samples.end());
+    return {percentile(samples, 0.50), percentile(samples, 0.25), percentile(samples, 0.75)};
+}
+
+Vec makeVec(const std::vector<int>& values)
+{
+    Vec result(static_cast<int>(values.size()));
+    for (int value : values) result.push(value);
+    return result;
+}
+
+void StdSort(Vec& values)
+{
+    std::sort(values.begin(), values.end());
+}
+
+std::vector<int> makeInput(int n, const std::string& distribution, std::mt19937& rng)
+{
+    std::uniform_int_distribution<int> value(0, 1'000'000);
+    std::vector<int> input(static_cast<std::size_t>(n));
+
+    for (int& item : input)
+    {
+        item = distribution == "duplicate-heavy"
+            ? static_cast<int>(rng() % 32)
+            : value(rng);
+    }
+
+    if (distribution == "sorted" || distribution == "reversed" || distribution == "nearly-sorted")
+    {
+        std::sort(input.begin(), input.end());
+        if (distribution == "reversed")
+            std::reverse(input.begin(), input.end());
+        else if (distribution == "nearly-sorted" && n > 1)
+        {
+            const int swaps = std::max(1, n / 100);
+            std::uniform_int_distribution<int> index(0, n - 1);
+            for (int i = 0; i < swaps; ++i)
+                std::swap(input[index(rng)], input[index(rng)]);
+        }
+    }
+
+    return input;
+}
 
 int main()
 {
-    ofstream outfile("./data/data.csv");
-
-     if (!outfile)
-        {
-            cerr << "Unable to open data.csv\n";
-            return 1;
-        }
-
-    outfile
-    << "InputSize,"
-    << "BubbleSort,"
-    << "InsertionSort,"
-    << "MergeSort,"
-    << "QuickSort,"
-    << "HeapSort,"
-    << "ShellSort"
-    << endl;
-
-    srand(time(NULL));
-
-    LARGE_INTEGER t, t1, f;
-    QueryPerformanceFrequency(&f);
-
-    const int runs = 100;
-
-    Vec sizes(1);
-    sizes.push(5);
-    sizes.push(10);
-    sizes.push(15);
-    sizes.push(20);
-    sizes.push(25);
-    sizes.push(30);
-    sizes.push(35);
-    sizes.push(40);
-    sizes.push(45);
-    sizes.push(50);
-    sizes.push(55);
-    sizes.push(60);
-    sizes.push(65);
-    sizes.push(70);
-    sizes.push(75);
-    sizes.push(80);
-    sizes.push(85);
-    sizes.push(90);
-    sizes.push(95);
-    sizes.push(100);
-    sizes.push(200);
-    sizes.push(300);
-    sizes.push(400);
-    sizes.push(500);
-    sizes.push(1000);
-    sizes.push(1200);
-    sizes.push(1400);
-    sizes.push(1600);
-    sizes.push(1800);
-    sizes.push(2000);
-
-    cout << "Input-sizes\tBubble\t\tInsertion\tMerge\t\tQuick\t\tHeap\t\tShell\t\tIsSorted" << endl;
-
-    cout << fixed << setprecision(4);
-
-    for (int factor : sizes)
+    std::ofstream output("data/data.csv");
+    if (!output)
     {
-        Vec V(1);
-
-        for (int i = 0; i < factor; i++)
-        {
-            V.push(rand());
-        }
-
-        double bubbleTotal = 0;
-        double insertionTotal = 0;
-        double mergeTotal = 0;
-        double quickTotal = 0;
-        double heapTotal = 0;
-        double shellTotal = 0;
-
-        bool bubbleOK = true;
-        bool insertionOK = true;
-        bool mergeOK = true;
-        bool quickOK = true;
-        bool heapOK = true;
-        bool shellOK = true;
-
-        for (int run = 0; run < runs; run++)
-    {
-        Vec orMerge(V), orBub(V), orInsert(V), orQuick(V), orHeap(V), orShell(V);
-
-        QueryPerformanceCounter(&t);
-        BubbleSort(orBub);
-        QueryPerformanceCounter(&t1);
-        bubbleTotal += (t1.QuadPart - t.QuadPart) * 1000.0 / f.QuadPart;
-        bubbleOK &= isSorted(orBub);
-
-        QueryPerformanceCounter(&t);
-        InsertionSort(orInsert);
-        QueryPerformanceCounter(&t1);
-        insertionTotal += (t1.QuadPart - t.QuadPart) * 1000.0 / f.QuadPart;
-        insertionOK &= isSorted(orInsert);
-
-        QueryPerformanceCounter(&t);
-        MergeSort(orMerge, 0, orMerge.size() - 1);
-        QueryPerformanceCounter(&t1);
-        mergeTotal += (t1.QuadPart - t.QuadPart) * 1000.0 / f.QuadPart;
-        mergeOK &= isSorted(orMerge);
-
-        QueryPerformanceCounter(&t);
-        QuickSort(orQuick, 0, orQuick.size() - 1);
-        QueryPerformanceCounter(&t1);
-        quickTotal += (t1.QuadPart - t.QuadPart) * 1000.0 / f.QuadPart;
-         quickOK &= isSorted(orQuick);
-
-        QueryPerformanceCounter(&t);
-        HeapSort(orHeap);
-        QueryPerformanceCounter(&t1);
-        heapTotal += (t1.QuadPart - t.QuadPart) * 1000.0 / f.QuadPart;
-        heapOK &= isSorted(orHeap);
-
-        QueryPerformanceCounter(&t);
-        ShellSort(orShell);
-        QueryPerformanceCounter(&t1);
-        shellTotal += (t1.QuadPart - t.QuadPart) * 1000.0 / f.QuadPart;
-         shellOK &= isSorted(orShell);
-
+        std::cerr << "Unable to open data/data.csv\n";
+        return 1;
     }
 
-    if(!bubbleOK || !insertionOK || !mergeOK || !quickOK || !heapOK || !shellOK)
-         {
-            cerr << "Sorting failed\n";
-            return 1;
-         }
-    
-    double Bubtime = bubbleTotal / runs;
-        double Insertime = insertionTotal / runs;
-        double Mergetime = mergeTotal / runs;
-        double Quicktime = quickTotal / runs;
-        double Heaptime = heapTotal / runs;
-        double Shelltime = shellTotal / runs;
+    output << "InputSize,Distribution,Algorithm,MedianMs,Q1Ms,Q3Ms,IQRMs\n";
 
-        outfile << factor << "," << Bubtime << "," << Insertime << "," << Mergetime << "," << Quicktime << "," << Heaptime << "," << Shelltime << endl;
+    const std::vector<int> sizes = {
+        1'000, 5'000, 10'000, 20'000, 50'000,
+        100'000, 250'000, 500'000, 1'000'000
+    };
+    const std::vector<std::string> distributions = {
+        "random", "sorted", "reversed", "nearly-sorted", "duplicate-heavy"
+    };
 
-        
+    struct Algorithm { const char* name; SortFunction sort; bool quadratic; };
+    const std::vector<Algorithm> algorithms = {
+        {"BubbleSort", BubbleSort, true},
+        {"InsertionSort", InsertionSort, true},
+        {"MergeSort", [](Vec& v) { MergeSort(v, 0, v.size() - 1); }, false},
+        {"QuickSort", [](Vec& v) { QuickSort(v, 0, v.size() - 1); }, false},
+        {"HeapSort", HeapSort, false},
+        {"ShellSort", ShellSort, false},
+        {"std::sort", StdSort, false}
+    };
 
-        cout << factor << "\t\t"
-             << Bubtime << "\t\t"
-             << Insertime << "\t\t"
-             << Mergetime << "\t\t"
-             << Quicktime << "\t\t"
-             << Heaptime << "\t\t"
-             << Shelltime << "\t\t"
-            << bubbleOK << " "
-            << insertionOK << " "
-            << mergeOK << " "
-            << quickOK << " "
-            << heapOK << " "
-            << shellOK << endl;
+    constexpr int runs = 9;
+    std::mt19937 rng(20261220);
+
+    for (int n : sizes)
+    {
+        for (const auto& distribution : distributions)
+        {
+            const std::vector<int> input = makeInput(n, distribution, rng);
+            for (const auto& algorithm : algorithms)
+            {
+                if (algorithm.quadratic && n > 10'000) continue;
+
+                std::vector<double> timings;
+                timings.reserve(runs);
+
+                for (int run = 0; run < runs; ++run)
+                {
+                    Vec values = makeVec(input);
+                    const auto start = Clock::now();
+                    algorithm.sort(values);
+                    const auto finish = Clock::now();
+
+                    if (!isSorted(values))
+                    {
+                        std::cerr << algorithm.name << " failed for " << distribution
+                                  << " input of size " << n << '\n';
+                        return 1;
+                    }
+
+                    timings.push_back(
+                        std::chrono::duration<double, std::milli>(finish - start).count()
+                    );
+                }
+
+                const Summary stats = summarize(std::move(timings));
+                const double iqr = stats.q3 - stats.q1;
+                output << n << ',' << distribution << ',' << algorithm.name << ','
+                       << std::setprecision(10) << stats.median << ','
+                       << stats.q1 << ',' << stats.q3 << ',' << iqr << '\n';
+
+                std::cout << n << " | " << distribution << " | " << algorithm.name
+                          << " | median " << stats.median << " ms | IQR " << iqr << " ms\n";
+            }
+        }
     }
-
-    outfile.close();
 
     return 0;
 }
