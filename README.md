@@ -53,6 +53,10 @@ Run from the repository root so the relative output path resolves:
 
 On Windows, run the generated `benchmark.exe` from the repository root.
 
+## Latest recorded benchmark run
+
+The full optimized benchmark was executed on 2026-12-20. The committed `data/data.csv` contains 255 result rows covering all configured input sizes and five distributions. The run used the fixed seed `20261220`; the five per-distribution PNG graphs were regenerated from this CSV. Execution times are specific to the runner hardware and should not be treated as universal performance figures.
+
 ## Generate graphs
 
 Install Python dependencies:
