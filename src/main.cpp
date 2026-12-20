@@ -16,6 +16,8 @@
 using Clock = std::chrono::steady_clock;
 using SortFunction = void (*)(Vec&);
 
+constexpr unsigned int kBenchmarkSeed = 20261220u;
+
 struct Summary
 {
     double median;
@@ -49,6 +51,18 @@ Vec makeVec(const std::vector<int>& values)
 void StdSort(Vec& values)
 {
     std::sort(values.begin(), values.end());
+}
+
+bool matchesExpectedOutput(const Vec& values, const std::vector<int>& expected)
+{
+    if (values.size() != static_cast<int>(expected.size())) return false;
+
+    for (int i = 0; i < values.size(); ++i)
+    {
+        if (values[i] != expected[static_cast<std::size_t>(i)]) return false;
+    }
+
+    return true;
 }
 
 std::vector<int> makeInput(int n, const std::string& distribution, std::mt19937& rng)
@@ -89,7 +103,7 @@ int main()
         return 1;
     }
 
-    output << "InputSize,Distribution,Algorithm,MedianMs,Q1Ms,Q3Ms,IQRMs\n";
+    output << "Seed,InputSize,Distribution,Algorithm,MedianMs,Q1Ms,Q3Ms,IQRMs\n";
 
     const std::vector<int> sizes = {
         1'000, 5'000, 10'000, 20'000, 50'000,
@@ -111,16 +125,38 @@ int main()
     };
 
     constexpr int runs = 9;
-    std::mt19937 rng(20261220);
+    std::mt19937 rng(kBenchmarkSeed);
+    std::size_t distributionIndex = 0;
 
     for (int n : sizes)
     {
         for (const auto& distribution : distributions)
         {
             const std::vector<int> input = makeInput(n, distribution, rng);
-            for (const auto& algorithm : algorithms)
+            std::vector<int> expected = input;
+            std::sort(expected.begin(), expected.end());
+
+            // Rotate algorithm order deterministically between configurations.
+            // This reduces a systematic first/last algorithm timing advantage.
+            std::vector<Algorithm> runOrder = algorithms;
+            const std::size_t offset =
+                (static_cast<std::size_t>(n / 1000) + distributionIndex) % runOrder.size();
+            std::rotate(runOrder.begin(), runOrder.begin() + offset, runOrder.end());
+            ++distributionIndex;
+
+            for (const auto& algorithm : runOrder)
             {
                 if (algorithm.quadratic && n > 10'000) continue;
+
+                // One untimed warm-up reduces first-use effects in measured samples.
+                Vec warmup = makeVec(input);
+                algorithm.sort(warmup);
+                if (!matchesExpectedOutput(warmup, expected))
+                {
+                    std::cerr << algorithm.name << " failed its warm-up correctness check for "
+                              << distribution << " input of size " << n << '\n';
+                    return 1;
+                }
 
                 const int repetitions = algorithm.quadratic ? 3 : runs;
                 std::vector<double> timings;
@@ -133,10 +169,12 @@ int main()
                     algorithm.sort(values);
                     const auto finish = Clock::now();
 
-                    if (!isSorted(values))
+                    // Exact comparison verifies both sorted order and element preservation.
+                    // It is intentionally outside the timed interval.
+                    if (!matchesExpectedOutput(values, expected))
                     {
-                        std::cerr << algorithm.name << " failed for " << distribution
-                                  << " input of size " << n << '\n';
+                        std::cerr << algorithm.name << " produced an incorrect permutation for "
+                                  << distribution << " input of size " << n << '\n';
                         return 1;
                     }
 
@@ -147,7 +185,7 @@ int main()
 
                 const Summary stats = summarize(std::move(timings));
                 const double iqr = stats.q3 - stats.q1;
-                output << n << ',' << distribution << ',' << algorithm.name << ','
+                output << kBenchmarkSeed << ',' << n << ',' << distribution << ',' << algorithm.name << ','
                        << std::setprecision(10) << stats.median << ','
                        << stats.q1 << ',' << stats.q3 << ',' << iqr << '\n';
 
