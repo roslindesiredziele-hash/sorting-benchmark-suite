@@ -1,183 +1,83 @@
-import pandas as pd
-import matplotlib.pyplot as plt
+#!/usr/bin/env python3
+"""Plot the long-format CSV produced by the sorting benchmark."""
+
+import argparse
 from pathlib import Path
 
-# ----------------------------
-# Load data
-# ----------------------------
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
 
-df = pd.read_csv("data/data.csv")
-df.columns = [c.strip() for c in df.columns]
+REQUIRED_COLUMNS = {
+    "InputSize", "Distribution", "Algorithm",
+    "MedianMs", "Q1Ms", "Q3Ms", "IQRMs",
+}
 
-Path("report").mkdir(exist_ok=True)
 
-# ----------------------------
-# Helper Function
-# ----------------------------
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, default=Path("data/data.csv"))
+    parser.add_argument("--output-dir", type=Path, default=Path("report"))
+    args = parser.parse_args()
 
-def plot_algorithms(data, algorithms, title, filename, log_scale=False):
-    plt.figure(figsize=(12, 6))
+    if not args.input.is_file():
+        raise SystemExit(f"Benchmark CSV not found: {args.input}")
 
-    for algo in algorithms:
-        plt.plot(
-            data["InputSize"],
-            data[algo],
-            marker="o",
-            linewidth=2,
-            label=algo.replace("Sort", " Sort")
+    data = pd.read_csv(args.input)
+    missing = REQUIRED_COLUMNS.difference(data.columns)
+    if missing:
+        raise SystemExit(
+            "CSV does not match the benchmark's long format; missing columns: "
+            + ", ".join(sorted(missing))
         )
 
-    plt.title(title)
-    plt.xlabel("Input Size (n)")
-    plt.ylabel("Execution Time (ms)")
+    for column in ("InputSize", "MedianMs", "Q1Ms", "Q3Ms", "IQRMs"):
+        data[column] = pd.to_numeric(data[column], errors="coerce")
 
-    if log_scale:
-        plt.yscale("log")
+    if data[list(REQUIRED_COLUMNS - {"Distribution", "Algorithm"})].isna().any().any():
+        raise SystemExit("CSV contains missing or non-numeric benchmark values.")
 
-    plt.grid(True, linestyle="--", alpha=0.7)
-    plt.legend()
-    plt.tight_layout()
+    if (data["InputSize"] <= 0).any() or (data["MedianMs"] <= 0).any():
+        raise SystemExit("InputSize and MedianMs must be positive.")
 
-    plt.savefig(f"report/{filename}", dpi=300)
-    plt.close()
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    for distribution, group in data.groupby("Distribution", sort=True):
+        fig, ax = plt.subplots(figsize=(11, 6))
+
+        for algorithm, samples in group.groupby("Algorithm", sort=True):
+            samples = samples.sort_values("InputSize")
+            lower = (samples["MedianMs"] - samples["Q1Ms"]).clip(lower=0)
+            upper = (samples["Q3Ms"] - samples["MedianMs"]).clip(lower=0)
+
+            ax.errorbar(
+                samples["InputSize"],
+                samples["MedianMs"],
+                yerr=[lower, upper],
+                marker="o",
+                capsize=3,
+                linewidth=1.8,
+                label=algorithm,
+            )
+
+        ax.set_title(f"Sorting performance — {distribution}")
+        ax.set_xlabel("Input size (elements)")
+        ax.set_ylabel("Median execution time (ms)")
+        ax.set_yscale("log")
+        ax.grid(True, which="both", linestyle="--", alpha=0.45)
+        ax.legend()
+        fig.tight_layout()
+
+        safe_name = "".join(
+            char if char.isalnum() or char in "-_" else "_"
+            for char in str(distribution)
+        )
+        output = args.output_dir / f"{safe_name}.png"
+        fig.savefig(output, dpi=180)
+        plt.close(fig)
+        print(f"Generated {output}")
 
 
-# =====================================================
-# Figure 1: Very Small Inputs (5–25)
-# =====================================================
-
-small_25 = df[df["InputSize"] <= 25]
-
-plot_algorithms(
-    small_25,
-    [
-        "BubbleSort",
-        "InsertionSort",
-        "MergeSort",
-        "QuickSort",
-        "HeapSort",
-        "ShellSort"
-    ],
-    "Very Small Inputs (5-25)",
-    "figure1_very_small_inputs.png"
-)
-
-# =====================================================
-# Figure 2: Small Inputs (25–50)
-# =====================================================
-
-range_25_50 = df[(df["InputSize"] >= 25) &
-                 (df["InputSize"] <= 50)]
-
-plot_algorithms(
-    range_25_50,
-    [
-        "BubbleSort",
-        "InsertionSort",
-        "MergeSort",
-        "QuickSort",
-        "HeapSort",
-        "ShellSort"
-    ],
-    "Small Inputs (25-50)",
-    "figure2_small_inputs.png"
-)
-
-# =====================================================
-# Figure 3: Transition Region (50–100)
-# =====================================================
-
-range_50_100 = df[(df["InputSize"] >= 50) &
-                  (df["InputSize"] <= 100)]
-
-plot_algorithms(
-    range_50_100,
-    [
-        "BubbleSort",
-        "InsertionSort",
-        "MergeSort",
-        "QuickSort",
-        "HeapSort",
-        "ShellSort"
-    ],
-    "Transition Region (50-100)",
-    "figure3_transition_region.png"
-)
-
-# =====================================================
-# Figure 4: Medium-to-Large Inputs (100–2000)
-# =====================================================
-
-large_inputs = df[df["InputSize"] >= 100]
-
-plot_algorithms(
-    large_inputs,
-    [
-        "BubbleSort",
-        "InsertionSort",
-        "MergeSort",
-        "QuickSort",
-        "HeapSort",
-        "ShellSort"
-    ],
-    "Medium-to-Large Inputs (100-2000)",
-    "figure4_medium_large_inputs.png"
-)
-
-# =====================================================
-# Figure 5: Quadratic Algorithms Only
-# =====================================================
-
-plot_algorithms(
-    df,
-    [
-        "BubbleSort",
-        "InsertionSort"
-    ],
-    "Quadratic Algorithms Comparison",
-    "figure5_quadratic_algorithms.png"
-)
-
-# =====================================================
-# Figure 6: O(n log n) Algorithms Only
-# =====================================================
-
-plot_algorithms(
-    df,
-    [
-        "MergeSort",
-        "QuickSort",
-        "HeapSort",
-        "ShellSort"
-    ],
-    "O(n log n) Algorithms Comparison",
-    "figure6_nlogn_algorithms.png"
-)
-
-# =====================================================
-# Figure 7: Full Comparison (Log Scale)
-# =====================================================
-
-plot_algorithms(
-    df,
-    [
-        "BubbleSort",
-        "InsertionSort",
-        "MergeSort",
-        "QuickSort",
-        "HeapSort",
-        "ShellSort"
-    ],
-    "All Algorithms Comparison (Log Scale)",
-    "figure7_full_comparison_log.png",
-    log_scale=True
-)
-
-print("Generated:")
-print(" - figure1_very_small_inputs.png")
-print(" - figure2_small_inputs.png")
-print(" - figure3_transition_region.png")
-print(" - figure4_medium_large_inputs.png")
-print(" - figure5_quadratic_algorithms.png")
-print(" - figure6_nlogn_algorithms.png")
-print(" - figure7_full_comparison_log.png")
+if __name__ == "__main__":
+    main()
