@@ -1,34 +1,14 @@
-cmake_minimum_required(VERSION 3.10)
-
-project(AlgorithmsSortingBenchmark)
-
+cmake_minimum_required(VERSION 3.16)
+project(SortingBenchmarkSuite LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-add_executable(
-    benchmark
-    src/main.cpp
-    src/Vec.cpp
-    src/sorts.cpp
-)
-
-enable_testing()
-
-add_executable(
-    AlgorithmsSortingBenchmark_TDD
-    src/Vec.cpp
-    src/sorts.cpp
-    tests/AlgorithmsSortingBenchmark_TDD.cpp
-)
-
-target_include_directories(
-    AlgorithmsSortingBenchmark_TDD
-    PRIVATE
-        src
-        external
-)
-
-add_test(
-    NAME AlgorithmsSortingBenchmarkTests
-    COMMAND AlgorithmsSortingBenchmark_TDD
-)
+set(CMAKE_CXX_EXTENSIONS OFF)
+find_package(Threads REQUIRED)
+add_executable(benchmark src/main.cpp src/sorts.cpp)
+target_link_libraries(benchmark PRIVATE Threads::Threads)
+include(CTest)
+if(BUILD_TESTING)
+ add_executable(AlgorithmsSortingBenchmark_TDD tests/AlgorithmsSortingBenchmark_TDD.cpp src/sorts.cpp)
+ target_include_directories(AlgorithmsSortingBenchmark_TDD PRIVATE external src)
+ add_test(NAME AlgorithmsSortingBenchmarkTests COMMAND AlgorithmsSortingBenchmark_TDD)
+endif
